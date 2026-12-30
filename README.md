@@ -4,7 +4,9 @@ Agent Quota lists your Herdr agents and shows how much of the **5-hour** and **7
 
 Remaining quota is green at **25%** or more, orange from **10%** to below **25%**, and red below **10%**.
 
-![Agent Quota showing example agents and limits](preview.png)
+![Agent Quota for Codex and Antigravity, with 5-hour and weekly limits](preview.png)
+
+[View the original panel screenshot with example data](docs/agent-quota-panel.png).
 
 ## Install the mod
 
