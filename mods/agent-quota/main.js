@@ -52,6 +52,7 @@ export default class AgentQuota extends View {
     const program = agent.program?.name || agent.app;
     const details = [program, agent.space_name !== title && agent.space_name].filter(Boolean).join(" · ");
     const windows = quotaWindows(this.usage.snapshots[provider], provider, now);
+    const orange = settings().dark ? "#ff9f43" : "#9a4600";
     const quotaLine = this.width < 240 ? v_flex().gap(3) : h_flex().gap(6);
     return v_flex().id(`quota-agent-${agent.address}`).flex_none().min_w(0).px(10).py(8).gap(6).rounded(7)
       .bg(agent.focused ? t.selected : t.surface).hover(s => s.bg(t.hover)).cursor_pointer()
@@ -63,11 +64,12 @@ export default class AgentQuota extends View {
         .child(div().flex_none().text_size(11).text_color(t[status.color]).child(status.label)))
       .when(Boolean(details), row => row.child(div().pl(13).min_w(0).truncate().text_size(11).text_color(t.muted).child(details)))
       .when(windows.length > 0, row => row.child(quotaLine.pl(13).children(windows.map(period => {
-        const color = period.remaining <= 10 ? t.ansi1 : period.remaining <= 25 ? t.ansi3 : t.ansi2;
+        const remaining = Math.floor(period.remaining);
+        const color = remaining < 10 ? t.ansi1 : remaining < 25 ? orange : t.ansi2;
         return h_flex().id(`quota-${agent.address}-${period.label}`).px(5).gap(4).rounded(4).bg(t.canvas)
           .items_center().text_size(11).tooltip(`${period.label} account limit · percent remaining and time until reset`)
           .child(div().text_color(t.muted).child(period.label))
-          .child(div().font_semibold().text_color(color).child(`${Math.round(period.remaining)}%`))
+          .child(div().font_semibold().text_color(color).child(`${remaining}%`))
           .child(div().text_color(t.muted).child(period.eta));
       }))))
       .when(Boolean(provider) && !windows.length, row => row.child(div().pl(13).text_size(11).text_color(t.muted)

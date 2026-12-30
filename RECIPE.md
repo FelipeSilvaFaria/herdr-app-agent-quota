@@ -8,7 +8,7 @@ Agent Quota shows running Herdr agents and their status. Under a local Codex or 
 
 - The palette opens a 320 × 390 panel. A 35 px header puts **Agent quota** on the left and **Refresh** on the right when a supported local agent is present. A scrollable list fills the rest of the panel.
 - Each row has a status dot, a 13 px agent title and an 11 px status label. The 11 px line below identifies the program and, when different from the title, the space. The focused agent uses the theme's selection background.
-- The quota chips sit below the program line. Each shows the window, available percentage and reset countdown. The percentage uses the theme's green above 25%, yellow from above 10% through 25%, and red at 10% or below. Below 240 px the chips stack so both values remain readable. The preview uses example agents and quotas.
+- The quota chips sit below the program line. Each shows the window, available percentage and reset countdown. Show the percentage rounded down to a whole number. Use the theme's green at 25% and above, orange from 10% up to 25%, and the theme's red below 10%. Use `#ff9f43` for orange in dark themes and `#9a4600` in light themes. Below 240 px the chips stack so both values remain readable. The preview uses example agents and quotas.
 
 ## How it behaves
 

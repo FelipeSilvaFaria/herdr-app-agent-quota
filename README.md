@@ -2,6 +2,8 @@
 
 Agent Quota lists your Herdr agents and shows how much of the **5-hour** and **7-day** account limits remains for local Codex and Antigravity agents. Each quota shows the time until reset. Click an agent to focus its pane. You can open the panel from the command palette, put it in the Agents sidebar, or use both.
 
+Remaining quota is green at **25%** or more, orange from **10%** to below **25%**, and red below **10%**.
+
 ![Agent Quota showing example agents and limits](preview.png)
 
 ## Install the mod
