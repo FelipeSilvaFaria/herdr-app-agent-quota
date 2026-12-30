@@ -1,0 +1,12 @@
+{
+  "place": "none",
+  "overlay": { "width": 320, "height": 390 },
+  "palette": [
+    {
+      "title": "Agent quota",
+      "command": "mod.open",
+      "args": { "name": "agent-quota" },
+      "words": "limits usage rate codex antigravity"
+    }
+  ]
+}
