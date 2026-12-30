@@ -1,7 +1,7 @@
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { agents, checking, run, settings, theme, window } from "herdr";
-import { QuotaStore, quotaProvider, quotaWindows } from "./quota.js";
+import { QuotaStore, quotaProvider } from "./quota.js";
 
 const statuses = {
   working: { label: "Working", color: "working", rank: 2 },
@@ -20,12 +20,16 @@ function nowSeconds() {
 }
 
 export default class AgentQuota extends View {
-  init(props, cx) {
-    this.usage = new QuotaStore(props ?? {});
+  init(_props, cx) {
+    this.usage = new QuotaStore();
     this.fetching = false;
     this.width = 320;
     if (checking()) return;
-    cx.timer.after(0, cx => this.refresh(cx));
+    if (!this.usage.canCollect) return;
+    cx.timer.after(0, cx => {
+      cx.spawn(async () => this.usage.migrate());
+      this.refresh(cx);
+    });
     cx.timer.every(30000, cx => this.refresh(cx));
   }
 
@@ -48,10 +52,10 @@ export default class AgentQuota extends View {
   agentRow(t, agent, now) {
     const status = statusOf(agent);
     const title = /^\d+$/.test(agent.tab_name ?? "") ? agent.space_name : agent.tab_name;
-    const provider = quotaProvider(agent);
+    const provider = this.usage.canCollect && quotaProvider(agent);
     const program = agent.program?.name || agent.app;
     const details = [program, agent.space_name !== title && agent.space_name].filter(Boolean).join(" · ");
-    const windows = quotaWindows(this.usage.snapshots[provider], provider, now);
+    const windows = this.usage.windowsFor(agent, now);
     const orange = settings().dark ? "#ff9f43" : "#9a4600";
     const quotaLine = this.width < 240 ? v_flex().gap(3) : h_flex().gap(6);
     return v_flex().id(`quota-agent-${agent.address}`).flex_none().min_w(0).px(10).py(8).gap(6).rounded(7)
@@ -80,7 +84,7 @@ export default class AgentQuota extends View {
     const t = theme();
     const now = nowSeconds();
     const list = agents().slice().sort((a, b) => statusOf(b).rank - statusOf(a).rank);
-    const canRefresh = list.some(agent => quotaProvider(agent));
+    const canRefresh = this.usage.canCollect && list.some(agent => quotaProvider(agent));
     return v_flex().id("agent-quota").size_full().min_h(0).bg(t.chrome).px(10).pt(7).pb(10)
       .on_size_change((size, cx) => {
         const width = size.width / settings().zoom;

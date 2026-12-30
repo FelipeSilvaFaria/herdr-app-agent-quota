@@ -1,4 +1,5 @@
-import { appHome, exec, home, readTextFile } from "herdr";
+import { appHome, exec, home } from "herdr";
+import { agyQuotaWindows, mergeAgyUsage } from "./agy-quota.js";
 
 const refreshInterval = 120;
 const maxCodexAge = 15 * 60;
@@ -12,11 +13,6 @@ export function quotaProvider(agent) {
   return null;
 }
 
-async function readJson(path) {
-  try { return JSON.parse(await readTextFile(path)); }
-  catch { return null; }
-}
-
 export function formatEta(seconds) {
   if (seconds < 60) return "<1m";
   const minutes = Math.floor(seconds / 60);
@@ -28,7 +24,8 @@ export function formatEta(seconds) {
 
 export function quotaWindows(snapshot, provider, now) {
   if (!Array.isArray(snapshot?.windows)) return [];
-  if (provider === "codex" && (!Number.isFinite(snapshot.fetched_at_unix) || now - snapshot.fetched_at_unix > maxCodexAge)) return [];
+  if (provider === "codex" && (!Number.isFinite(snapshot.fetched_at_unix) ||
+      snapshot.fetched_at_unix > now || now - snapshot.fetched_at_unix > maxCodexAge)) return [];
 
   return periods.flatMap(([kind, label]) => {
     const window = snapshot.windows.find(candidate => candidate?.kind === kind);
@@ -38,52 +35,60 @@ export function quotaWindows(snapshot, provider, now) {
 }
 
 export class QuotaStore {
-  constructor(options) {
-    this.collectorPath = options.collectorPath;
-    this.pluginStateDir = options.pluginStateDir ?? `${home()}/.local/state/herdr/plugins/herdr-agent-quota`;
-    this.codexStateDir = `${appHome()}/data/agent-quota`;
-    this.codexRefreshScript = `${appHome()}/mods/agent-quota/refresh-codex.py`;
-    this.lastCodexRefresh = -Infinity;
+  constructor() {
+    const root = appHome();
+    this.canCollect = root.startsWith("/") && !root.startsWith("//") && home().startsWith("/");
+    this.cwd = root;
+    this.codexStateDir = `${root}/data/agent-quota`;
+    this.codexRefreshScript = `${root}/mods/agent-quota/refresh-codex.py`;
+    this.lastRefresh = { codex: -Infinity, agy: -Infinity };
     this.snapshots = {};
   }
 
-  async refresh(providers, now, force) {
-    await Promise.all([
-      providers.has("codex") && (force || now - this.lastCodexRefresh >= refreshInterval) && this.refreshCodex(now, force),
-      providers.has("agy") && this.refreshAgy(),
-    ]);
-  }
-
-  async findCollector() {
-    if (this.collectorPath) return this.collectorPath;
-    const registry = await readJson(`${home()}/.config/herdr/plugins.json`);
-    const plugin = Array.isArray(registry) && registry.find(entry => entry?.plugin_id === "herdr-agent-quota");
-    const root = plugin?.plugin_root;
-    return typeof root === "string" && root.startsWith("/") ? `${root}/target/release/herdr-agent-quota` : "herdr-agent-quota";
-  }
-
-  async refreshCodex(now, force) {
-    this.lastCodexRefresh = now;
-    const collector = await this.findCollector();
-    const args = ["-I", this.codexRefreshScript, this.codexStateDir, collector];
-    if (force) args.push("--force");
-
+  async migrate() {
+    if (!this.canCollect) return;
     try {
-      const result = await exec("python3", args, { timeout: 30000 });
-      if (result.code !== 0) return;
-      this.snapshots.codex = JSON.parse(result.stdout);
+      await this.runCodex(["--migrate-only"]);
     } catch {
-      // A recent valid snapshot stays visible through a transient error.
+      // The quota command also migrates old state when Python is available.
     }
   }
 
-  async refreshAgy() {
-    const [observation, cached] = await Promise.all([
-      readJson(`${this.pluginStateDir}/agy-statusline.observation.json`),
-      readJson(`${this.pluginStateDir}/agy-statusline.json`),
+  async refresh(providers, now, force) {
+    if (!this.canCollect) return;
+    await Promise.all([
+      providers.has("codex") && (force || now - this.lastRefresh.codex >= refreshInterval) && this.refreshCodex(now, force),
+      providers.has("agy") && (force || now - this.lastRefresh.agy >= refreshInterval) && this.refreshAgy(now),
     ]);
-    this.snapshots.agy = [observation?.snapshot, cached]
-      .filter(snapshot => Number.isFinite(snapshot?.fetched_at_unix) && snapshot.windows?.length)
-      .sort((a, b) => b.fetched_at_unix - a.fetched_at_unix)[0];
+  }
+
+  windowsFor(agent, now) {
+    const provider = this.canCollect ? quotaProvider(agent) : null;
+    const snapshot = this.snapshots[provider];
+    return quotaWindows(provider === "agy" ? agyQuotaWindows(snapshot, now, agent.model) : snapshot, provider, now);
+  }
+
+  runCodex(flags) {
+    return exec("python3", ["-I", this.codexRefreshScript, this.codexStateDir, ...flags], { cwd: this.cwd, timeout: 30000 });
+  }
+
+  async refreshCodex(now, force) {
+    this.lastRefresh.codex = now;
+    try {
+      const result = await this.runCodex(force ? ["--force"] : []);
+      this.snapshots.codex = result.code === 0 ? JSON.parse(result.stdout) : null;
+    } catch {
+      this.snapshots.codex = null;
+    }
+  }
+
+  async refreshAgy(now) {
+    this.lastRefresh.agy = now;
+    try {
+      const result = await exec("agy", ["usage", "--json"], { cwd: this.cwd, timeout: 15000 });
+      this.snapshots.agy = result.code === 0 ? mergeAgyUsage(this.snapshots.agy, JSON.parse(result.stdout), now) : null;
+    } catch {
+      this.snapshots.agy = null;
+    }
   }
 }
