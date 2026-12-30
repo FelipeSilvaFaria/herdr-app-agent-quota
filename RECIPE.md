@@ -4,6 +4,8 @@ Agent Quota shows running Herdr agents and their status. Under a local Codex or 
 
 ![Agent Quota](preview.png)
 
+[Original panel screenshot with example data](docs/agent-quota-panel.png).
+
 ## What you see
 
 - The palette opens a 320 × 390 panel. A 35 px header puts **Agent quota** on the left and **Refresh** on the right when a supported local agent is present. A scrollable list fills the rest of the panel.
@@ -36,4 +38,4 @@ Agent Quota shows running Herdr agents and their status. Under a local Codex or 
 
 - **Agent quota** opens from the palette with only the mod installed. A click on an agent focuses its pane. The four status labels and colors stay readable in the same list, including with no quota to show.
 - With a live local Codex or Antigravity agent and the appropriate signed-in CLI, the panel displays its current account windows and reset countdown. Remote rows and expired windows never receive a quota percentage.
-- At less than 240 px, both quota chips remain readable in a vertical stack. The list scrolls independently of the header. The Herdr mod checker passes, and the preview comes from the rendered panel.
+- At less than 240 px, both quota chips remain readable in a vertical stack. The list scrolls independently of the header. The Herdr mod checker passes, and the gallery banner illustrates the rendered panel shown in the screenshot.
