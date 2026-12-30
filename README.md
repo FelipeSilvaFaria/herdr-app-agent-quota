@@ -90,3 +90,7 @@ On macOS and Linux, the mod stores the last Codex quota percentages, reset times
 For suspected vulnerabilities, follow the [security policy](SECURITY.md).
 
 The [recipe](RECIPE.md) covers how to rebuild the mod and how it reads and refreshes quota data.
+
+## License
+
+This mod is released under the [MIT License](LICENSE).
