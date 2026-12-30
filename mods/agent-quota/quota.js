@@ -42,6 +42,7 @@ export class QuotaStore {
     this.collectorPath = options.collectorPath;
     this.pluginStateDir = options.pluginStateDir ?? `${home()}/.local/state/herdr/plugins/herdr-agent-quota`;
     this.codexStateDir = `${appHome()}/data/agent-quota`;
+    this.codexRefreshScript = `${appHome()}/mods/agent-quota/refresh-codex.py`;
     this.lastCodexRefresh = -Infinity;
     this.snapshots = {};
   }
@@ -64,15 +65,13 @@ export class QuotaStore {
   async refreshCodex(now, force) {
     this.lastCodexRefresh = now;
     const collector = await this.findCollector();
-    const args = ["-u", "HERDR_SOCKET_PATH", "HERDR_BIN_PATH=/usr/bin/false",
-      `HERDR_PLUGIN_STATE_DIR=${this.codexStateDir}`, collector, "refresh", "--provider", "codex", "--json"];
+    const args = ["-I", this.codexRefreshScript, this.codexStateDir, collector];
     if (force) args.push("--force");
 
     try {
-      const result = await exec("env", args, { timeout: 30000 });
+      const result = await exec("python3", args, { timeout: 30000 });
       if (result.code !== 0) return;
-      const outcome = JSON.parse(result.stdout).find(entry => entry?.provider === "codex");
-      this.snapshots.codex = outcome?.available ? await readJson(`${this.codexStateDir}/codex-app-server.json`) : null;
+      this.snapshots.codex = JSON.parse(result.stdout);
     } catch {
       // A recent valid snapshot stays visible through a transient error.
     }

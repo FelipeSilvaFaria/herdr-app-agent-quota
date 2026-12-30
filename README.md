@@ -65,7 +65,7 @@ On any of these platforms, open the command palette and choose **Agent quota**. 
 
 ## Set up quota data
 
-- **Codex on macOS and Linux** uses the `herdr-agent-quota` executable. The mod looks for it in `~/.config/herdr/plugins.json`, and if there is no matching entry, on `PATH`. Sign in to Codex on the machine running the app.
+- **Codex on macOS and Linux** needs Python 3.8 or later on `PATH` as `python3` and the `herdr-agent-quota` executable. The mod looks for the collector in `~/.config/herdr/plugins.json`, and if there is no matching entry, on `PATH`. Sign in to Codex on the machine running the app.
 - **Antigravity** reads the current report from the collector's Antigravity status-line hook. The mod looks for that report in `~/.local/state/herdr/plugins/herdr-agent-quota` by default. If the hook uses a different location, use the directory specified by `HERDR_PLUGIN_STATE_DIR` in its command.
 - If either path differs on your machine, the sidebar block accepts `collectorPath` and `pluginStateDir` under `content.props`. Use the absolute path to the collector executable and the absolute path to the Antigravity report directory, respectively. The panel's **Refresh** button requests a new Codex reading and rereads the latest Antigravity report.
 - **Windows** can use the palette panel and sidebar for agent status. Codex collection in this build calls Unix tools. Installing the Antigravity hook on native Windows and collecting either provider's quotas via WSL have not been verified.
@@ -82,5 +82,11 @@ cd herdr-agent-quota
 ```
 
 Pass just `codex` or `agy` to install the integration for one agent. Restart any Antigravity session that was already running so it loads the status-line hook.
+
+## Codex cache and security reports
+
+On macOS and Linux, the mod stores the last Codex quota percentages, reset times and reading timestamp in `data/agent-quota/codex-quota.json` under the Herdr App home. The directory is accessible only to the current user (`0700`), and the files use `0600`. The collector writes its full report to private temporary state, which the mod removes after the request. The first Codex refresh after an update removes the older reports and refresh markers from this mod's cache directory.
+
+For suspected vulnerabilities, follow the [security policy](SECURITY.md).
 
 The [recipe](RECIPE.md) covers how to rebuild the mod and how it reads and refreshes quota data.
