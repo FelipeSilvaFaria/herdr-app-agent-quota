@@ -67,27 +67,18 @@ On any of these platforms, open the command palette and choose **Agent quota**. 
 
 ## Set up quota data
 
-- **Codex on macOS and Linux** needs Python 3.8 or later on `PATH` as `python3` and the `herdr-agent-quota` executable. The mod looks for the collector in `~/.config/herdr/plugins.json`, and if there is no matching entry, on `PATH`. Sign in to Codex on the machine running the app.
-- **Antigravity** reads the current report from the collector's Antigravity status-line hook. The mod looks for that report in `~/.local/state/herdr/plugins/herdr-agent-quota` by default. If the hook uses a different location, use the directory specified by `HERDR_PLUGIN_STATE_DIR` in its command.
-- If either path differs on your machine, the sidebar block accepts `collectorPath` and `pluginStateDir` under `content.props`. Use the absolute path to the collector executable and the absolute path to the Antigravity report directory, respectively. The panel's **Refresh** button requests a new Codex reading and rereads the latest Antigravity report.
-- **Windows** can use the palette panel and sidebar for agent status. Codex collection in this build calls Unix tools. Installing the Antigravity hook on native Windows and collecting either provider's quotas via WSL have not been verified.
-- These are account limits. Agents using the same local account share the values. Remote agents and other providers appear in the list with their status.
+- **Codex on macOS and Linux** needs the [Codex CLI](https://developers.openai.com/codex/cli/) signed in to a ChatGPT account and Python 3.11 or later. Put `codex` and `python3` on the PATH Herdr App uses.
+- **Antigravity on macOS and Linux** needs Antigravity CLI 1.5.22 or later, signed in on the same machine. Put `agy` on the PATH Herdr App uses. The mod calls [`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/#checking-usage-from-your-shell). If Herdr does not provide the agent's model, the mod shows the lowest available percentage for each window among the reported Gemini and third-party pools.
+- **Windows** displays agent status in the panel and sidebar. Collection is available on Linux and macOS. The project verifies native Herdr App behavior on Linux and runs package checks on Windows and macOS.
+- **Refresh** requests a new reading for the supported local providers present in the list. Quotas belong to the local CLI sign-ins. Agents on remote machines and agents from other providers display their status.
 
-### Install the compatible collector on macOS or Linux
+### Update from an earlier version
 
-If you do not already have the `herdr-agent-quota` collector, use [v1.3.0](https://github.com/levi-qiao/herdr-agent-usage/tree/v1.3.0), which has the binary, plugin ID and report format expected by the mod. Follow that version's Herdr TUI and Rust prerequisites before running the installer. The [upstream project name changed to `herdr-agent-usage`](https://github.com/levi-qiao/herdr-agent-usage/blob/main/CHANGELOG.md#163---2026-09-26) in later releases.
-
-```sh
-git clone --branch v1.3.0 https://github.com/levi-qiao/herdr-agent-usage.git herdr-agent-quota
-cd herdr-agent-quota
-./install.sh --agent codex,agy
-```
-
-Pass just `codex` or `agy` to install the integration for one agent. Restart any Antigravity session that was already running so it loads the status-line hook.
+Copy all the files from the new `mods/agent-quota` folder into your existing mod folder. Remove any `collectorPath` or `pluginStateDir` settings from your layout's Agent Quota blocks. The app uses the local CLIs and their existing sign-ins. If you still use the older collector in Herdr TUI, it has its own configuration and data directory and should be maintained independently.
 
 ## Codex cache and security reports
 
-On macOS and Linux, the mod stores the last Codex quota percentages, reset times and reading timestamp in `data/agent-quota/codex-quota.json` under the Herdr App home. The directory is accessible only to the current user (`0700`), and the files use `0600`. The collector writes its full report to private temporary state, which the mod removes after the request. The first Codex refresh after an update removes the older reports and refresh markers from this mod's cache directory.
+On macOS and Linux, Codex collection requests the account type and rate limits through its [App Server](https://developers.openai.com/codex/app-server/). Only the quota percentages, reset times and reading timestamp are written to `data/agent-quota/codex-quota.json` under the Herdr App home. The directory uses `0700` and its files use `0600`. The mod migrates the older Agent Quota cache when Python is available and the panel or sidebar loads. Antigravity percentages and reset times stay in memory. Each quota window expires at its reset time or after 15 minutes without a fresh reading.
 
 For suspected vulnerabilities, follow the [security policy](SECURITY.md).
 
