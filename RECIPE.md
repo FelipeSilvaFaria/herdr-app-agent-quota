@@ -2,9 +2,9 @@
 
 Agent Quota shows running Herdr agents and their status. Under a local Codex, Claude Code, or Antigravity agent, it shows the percentage still available in the 5-hour and 7-day account windows and the time until each window resets. Open it from the command palette or put it in a block of a personal layout.
 
-![Agent Quota](preview.png)
+![Agent Quota](https://raw.githubusercontent.com/FelipeSilvaFaria/herdr-app-agent-quota/8127cc6f71a5efb0d1ecc588fb2cb76ae0d43e9a/preview.png)
 
-[Panel illustration with example data](docs/agent-quota-panel.png).
+[Panel illustration with example data](https://raw.githubusercontent.com/FelipeSilvaFaria/herdr-app-agent-quota/8127cc6f71a5efb0d1ecc588fb2cb76ae0d43e9a/docs/agent-quota-panel.png).
 
 ## What you see
 

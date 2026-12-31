@@ -4,9 +4,9 @@ Agent Quota lists your Herdr agents and shows how much of the **5-hour** and **7
 
 Remaining quota is green at **25%** or more, orange from **10%** to below **25%**, and red below **10%**.
 
-![Agent Quota for Codex, Claude Code, and Antigravity, with 5-hour and weekly limits](preview.png)
+![Agent Quota for Codex, Claude Code, and Antigravity, with 5-hour and weekly limits](https://raw.githubusercontent.com/FelipeSilvaFaria/herdr-app-agent-quota/8127cc6f71a5efb0d1ecc588fb2cb76ae0d43e9a/preview.png)
 
-[View the panel illustration with example data](docs/agent-quota-panel.png).
+[View the panel illustration with example data](https://raw.githubusercontent.com/FelipeSilvaFaria/herdr-app-agent-quota/8127cc6f71a5efb0d1ecc588fb2cb76ae0d43e9a/docs/agent-quota-panel.png).
 
 ## Install the mod
 
