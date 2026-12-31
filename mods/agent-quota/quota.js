@@ -1,4 +1,4 @@
-import { appHome, exec, home } from "herdr";
+import { appHome, exec, home, window } from "herdr";
 import { agyQuotaWindows, mergeAgyUsage } from "./agy-quota.js";
 
 const refreshInterval = 120;
@@ -37,8 +37,10 @@ export function quotaWindows(snapshot, provider, now) {
 export class QuotaStore {
   constructor() {
     const root = appHome();
-    this.canCollect = root.startsWith("/") && !root.startsWith("//") && home().startsWith("/");
+    this.windows = window()?.platform === "windows";
+    this.canCollect = this.windows || (root.startsWith("/") && !root.startsWith("//") && home().startsWith("/"));
     this.cwd = root;
+    this.windowsScript = `${root}/mods/agent-quota/refresh-windows.ps1`;
     this.codexStateDir = `${root}/data/agent-quota`;
     this.codexRefreshScript = `${root}/mods/agent-quota/refresh-codex.py`;
     this.lastRefresh = { codex: -Infinity, agy: -Infinity };
@@ -46,7 +48,7 @@ export class QuotaStore {
   }
 
   async migrate() {
-    if (!this.canCollect) return;
+    if (!this.canCollect || this.windows) return;
     try {
       await this.runCodex(["--migrate-only"]);
     } catch {
@@ -69,7 +71,15 @@ export class QuotaStore {
   }
 
   runCodex(flags) {
+    if (this.windows) return this.runWindows("codex", 30000);
     return exec("python3", ["-I", this.codexRefreshScript, this.codexStateDir, ...flags], { cwd: this.cwd, timeout: 30000 });
+  }
+
+  runWindows(provider, timeout) {
+    return exec("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-File", this.windowsScript, provider], {
+      cwd: this.cwd,
+      timeout,
+    });
   }
 
   async refreshCodex(now, force) {
@@ -85,7 +95,9 @@ export class QuotaStore {
   async refreshAgy(now) {
     this.lastRefresh.agy = now;
     try {
-      const result = await exec("agy", ["usage", "--json"], { cwd: this.cwd, timeout: 15000 });
+      const result = this.windows
+        ? await this.runWindows("agy", 15000)
+        : await exec("agy", ["usage", "--json"], { cwd: this.cwd, timeout: 15000 });
       this.snapshots.agy = result.code === 0 ? mergeAgyUsage(this.snapshots.agy, JSON.parse(result.stdout), now) : null;
     } catch {
       this.snapshots.agy = null;

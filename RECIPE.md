@@ -21,16 +21,17 @@ Agent Quota shows running Herdr agents and their status. Under a local Codex or 
 
 ## Built from
 
-- Put `mod.json`, `main.js`, `quota.js`, `agy-quota.js` and `refresh-codex.py` in `mods/agent-quota/` under Herdr App's home. The manifest has `place` set to `none` and a palette item that runs `mod.open` with `name: "agent-quota"`. For a personal layout, a `block` can use `{"mod":"agent-quota"}` as its `content`. To use it in the sidebar, substitute that content into the Agents block of a personal layout.
+- Put `mod.json`, `main.js`, `quota.js`, `agy-quota.js`, `refresh-codex.py` and `refresh-windows.ps1` in `mods/agent-quota/` under Herdr App's home. The manifest has `place` set to `none` and a palette item that runs `mod.open` with `name: "agent-quota"`. For a personal layout, a `block` can use `{"mod":"agent-quota"}` as its `content`. To use it in the sidebar, substitute that content into the Agents block of a personal layout.
 - In `main.js`, build a GPUI `View` with a vertical root, a horizontal header and a scrollable vertical list. Read `agents()` at render time, use `theme()` for status and ANSI colors, and use `settings().zoom` with the size callback to measure the width for stacking. Give each row a stable ID from the agent address. Call `run("pane.focus", { pane: agent.pane })` on click.
 - In `quota.js`, recognize Codex and the `agy`, `antigravity` and `antigravity-cli` reports on local addresses. Resolve the helper and Codex cache under `appHome()`. Use fixed commands and arguments from the mod; keep pane properties out of collection.
 - Run `refresh-codex.py` with Python 3.11 or later and a 30-second command timeout. The helper starts the local Codex App Server, checks the sign-in type, and requests account rate limits. Write only the reading timestamp and supported windows' kinds, remaining percentages and reset times to `codex-quota.json`. Use a process lock and an atomic replacement, with directory mode `0700` and file mode `0600`. Run the helper with `--migrate-only` at initialization to remove the previous version's cache files.
 - Run `agy usage --json` with a 15-second timeout. Extract the available Gemini and third-party 5-hour and weekly windows in `agy-quota.js` and keep them in memory. Track validity per window so a partial report retains eligible data. If the agent's model is unknown, display the lowest qualifying remaining percentage for each window.
+- On Windows, launch the bundled `refresh-windows.ps1` with built-in Windows PowerShell. The helper runs the local Codex App Server or `agy usage --json` via the corresponding native executable. Keep the Windows results in memory and use the same quota windows, refresh cadence, and expiry as on POSIX.
 - Schedule a first refresh and a 30-second tick with GPUI timers. Skip collection while Herdr is hidden or no supported local agent is listed, and refresh each provider at most once every 120 seconds automatically. Allow Refresh to bypass that interval. Compute reset countdowns from Unix seconds and hide expired, malformed or stale windows. Hide any reading that has not been updated for 15 minutes.
 
 ## Watch out
 
-- On macOS and Linux, Codex needs Python 3.11 or later and an active ChatGPT sign-in in the Codex CLI. Antigravity needs CLI 1.5.22 or later and an active sign-in. Windows renders the agent rows and statuses.
+- On macOS and Linux, Codex needs Python 3.11 or later. On Windows, both collectors use built-in Windows PowerShell and the local CLI executables. Each provider requires an active local sign-in. Antigravity needs CLI 1.5.22 or later.
 - The mod calls the signed-in CLIs, which can make provider network requests. The panel reports the sign-ins available to the app's environment.
 - Guard timers and process calls with `checking()` at initialization. The standalone checker can load the UI without a signed-in agent. Live rows, refreshes and sizing need a running Herdr App to verify.
 
