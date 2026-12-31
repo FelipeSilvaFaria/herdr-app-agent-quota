@@ -6,7 +6,7 @@
       "title": "Agent quota",
       "command": "mod.open",
       "args": { "name": "agent-quota" },
-      "words": "limits usage rate codex antigravity"
+      "words": "limits usage rate codex claude code anthropic antigravity"
     }
   ]
 }
