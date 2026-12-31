@@ -36,6 +36,7 @@ async function loadMod({
   agents = [],
   props = {},
   reports = {},
+  platform = "linux",
 } = {}) {
   const processes = [];
   const reads = [];
@@ -47,14 +48,15 @@ async function loadMod({
     checking: () => checking,
     exec: async (command, args, options) => {
       processes.push({ command, args: Array.from(args), timeout: options.timeout });
-      return { code: 0, stdout: JSON.stringify(reports[command] ?? {}) };
+      const provider = command === "powershell.exe" ? args.at(-1) : command;
+      return { code: 0, stdout: JSON.stringify(reports[provider] ?? {}) };
     },
     home: () => home,
     readTextFile: async path => { reads.push(path); return "{}"; },
     run: () => {},
     settings: () => ({ dark: true, zoom: 1 }),
     theme: () => ({}),
-    window: () => ({ visible: true }),
+    window: () => ({ visible: true, platform }),
   };
   const cx = {
     notify: () => {},
@@ -108,7 +110,7 @@ const localCodex = { address: "codex-pane", pane: "codex-pane", app: "codex", ta
 const localAgy = { address: "agy-pane", pane: "agy-pane", app: "agy", tab_name: "Antigravity", status: "idle" };
 
 test("copied package exposes the Agent quota palette panel", async () => {
-  for (const filename of ["mod.json", "main.js", "quota.js", "agy-quota.js", "refresh-codex.py"]) {
+  for (const filename of ["mod.json", "main.js", "quota.js", "agy-quota.js", "refresh-codex.py", "refresh-windows.ps1"]) {
     assert.ok((await lstat(join(modPath, filename))).isFile(), `${filename} must be a regular file`);
   }
   const manifest = JSON.parse(await readFile(join(modPath, "mod.json"), "utf8"));
@@ -160,10 +162,36 @@ test("manual refresh uses trusted paths and commands even with old pane properti
   assert.match(mod.text(), /Codex Working.*5h 42%.*Antigravity Idle.*7d 64%/);
 });
 
-test("manual refresh skips remote agents and Windows-style homes", async () => {
+test("Windows refresh runs the bundled collector for both local providers", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const appHome = "C:\\Users\\Test User\\Herdr App";
+  const remoteCodex = { ...localCodex, address: "remote/codex-pane", tab_name: "Remote Codex" };
+  const mod = await loadMod({
+    appHome,
+    home: "C:\\Users\\Test User",
+    platform: "windows",
+    agents: [localCodex, localAgy, remoteCodex],
+    reports: {
+      codex: { fetched_at_unix: now, windows: [{ kind: "five_hour", remaining_percent: 42, resets_at: now + 3600 }] },
+      agy: { status: "SUCCESS", command: { name: "usage", data: { groups: [{ buckets: [{
+        id: "gemini-weekly", remaining_fraction: 0.64, reset_time: new Date((now + 3600) * 1000).toISOString(),
+      }] }] } } },
+    },
+  });
+  await mod.refresh();
+  const args = ["-NoLogo", "-NoProfile", "-NonInteractive", "-File", `${appHome}/mods/agent-quota/refresh-windows.ps1`];
+  assert.deepEqual(mod.processes, [
+    { command: "powershell.exe", args: [...args, "codex"], timeout: 30000 },
+    { command: "powershell.exe", args: [...args, "agy"], timeout: 15000 },
+  ]);
+  assert.match(mod.text(), /Codex Working.*5h 42%.*Remote Codex Working\s+codex\s+Antigravity Idle.*7d 64%/);
+});
+
+test("manual refresh skips remote agents and incompatible POSIX homes", async () => {
   const remoteCodex = { ...localCodex, address: "remote/codex-pane" };
   for (const options of [
     { agents: [remoteCodex] },
+    { agents: [remoteCodex], platform: "windows", appHome: "C:\\Users\\Test\\Herdr App" },
     { agents: [localCodex], appHome: "C:\\Users\\Test\\Herdr App" },
     { agents: [localCodex], home: "C:\\Users\\Test", appHome: "/override" },
     { agents: [localCodex], appHome: "//server/share/Herdr App" },

@@ -55,3 +55,9 @@ jobs:
         env:
           AGENT_QUOTA_INSTALL_PATH: ${{ runner.temp }}/herdr app home/mods/agent-quota
         run: node --experimental-vm-modules --test "tests/*.test.mjs"
+      - name: Run native Windows collector fixtures
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          AGENT_QUOTA_INSTALL_PATH: ${{ runner.temp }}/herdr app home/mods/agent-quota
+        run: .\tests\refresh-windows.test.ps1

@@ -71,7 +71,7 @@ On any of these platforms, open the command palette and choose **Agent quota**. 
 
 - **Codex on macOS and Linux** needs the [Codex CLI](https://developers.openai.com/codex/cli/) signed in to a ChatGPT account and Python 3.11 or later. Put `codex` and `python3` on the PATH Herdr App uses.
 - **Antigravity on macOS and Linux** needs Antigravity CLI 1.5.22 or later, signed in on the same machine. Put `agy` on the PATH Herdr App uses. The mod calls [`agy usage --json`](https://antigravity.google/docs/cli/commands/usage/#checking-usage-from-your-shell). If Herdr does not provide the agent's model, the mod shows the lowest available percentage for each window among the reported Gemini and third-party pools.
-- **Windows** displays agent status in the panel and sidebar. Collection is available on Linux and macOS. The project verifies native Herdr App behavior on Linux and runs package checks on Windows and macOS.
+- **Windows** uses built-in Windows PowerShell. Sign in to the local Windows Codex or Antigravity CLI. The collector looks for `codex.exe` and `agy.exe` on the Herdr process's PATH and also checks the default install locations for the Codex desktop app and the Antigravity CLI. Windows keeps the quota readings in memory. Linux and macOS use the collectors above.
 - **Refresh** requests a new reading for the supported local providers present in the list. Quotas belong to the local CLI sign-ins. Agents on remote machines and agents from other providers display their status.
 
 ### Update from an earlier version
