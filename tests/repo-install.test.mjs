@@ -37,6 +37,7 @@ async function loadMod({
   props = {},
   reports = {},
   platform = "linux",
+  claudeSnapshot = null,
 } = {}) {
   const processes = [];
   const reads = [];
@@ -52,7 +53,7 @@ async function loadMod({
       return { code: 0, stdout: JSON.stringify(reports[provider] ?? {}) };
     },
     home: () => home,
-    readTextFile: async path => { reads.push(path); return "{}"; },
+    readTextFile: async path => { reads.push(path); return claudeSnapshot; },
     run: () => {},
     settings: () => ({ dark: true, zoom: 1 }),
     theme: () => ({}),
@@ -110,7 +111,7 @@ const localCodex = { address: "codex-pane", pane: "codex-pane", app: "codex", ta
 const localAgy = { address: "agy-pane", pane: "agy-pane", app: "agy", tab_name: "Antigravity", status: "idle" };
 
 test("copied package exposes the Agent quota palette panel", async () => {
-  for (const filename of ["mod.json", "main.js", "quota.js", "agy-quota.js", "refresh-codex.py", "refresh-windows.ps1"]) {
+  for (const filename of ["mod.json", "main.js", "quota.js", "agy-quota.js", "refresh-codex.py", "refresh-windows.ps1", "claude-statusline.cjs"]) {
     assert.ok((await lstat(join(modPath, filename))).isFile(), `${filename} must be a regular file`);
   }
   const manifest = JSON.parse(await readFile(join(modPath, "mod.json"), "utf8"));
@@ -185,6 +186,37 @@ test("Windows refresh runs the bundled collector for both local providers", asyn
     { command: "powershell.exe", args: [...args, "agy"], timeout: 15000 },
   ]);
   assert.match(mod.text(), /Codex Working.*5h 42%.*Remote Codex Working\s+codex\s+Antigravity Idle.*7d 64%/);
+});
+
+test("Claude Code uses the local status line snapshot on every supported platform", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const localClaude = { address: "claude-pane", pane: "claude-pane", app: "claude-code", tab_name: "Claude local", status: "working" };
+  const cliClaude = { ...localClaude, address: "claude-cli", app: null, program: { key: "claude", name: "Claude Code" }, tab_name: "Claude CLI" };
+  const remoteClaude = { ...localClaude, address: "remote/claude-pane", tab_name: "Claude remote" };
+  const windows = [
+    { kind: "five_hour", remaining_percent: 72, resets_at: now + 3600 },
+    { kind: "weekly", remaining_percent: 86, resets_at: now + 86400 },
+  ];
+  for (const platform of ["windows", "linux", "macos"]) {
+    const appHome = platform === "windows" ? "C:\\Users\\Test User\\Herdr App" : posixAppHome;
+    const fresh = await loadMod({ platform, appHome, agents: [localClaude, cliClaude, remoteClaude],
+      claudeSnapshot: JSON.stringify({ fetched_at_unix: now, windows }) });
+    await fresh.refresh();
+    assert.deepEqual(fresh.processes, []);
+    assert.deepEqual(fresh.reads, [`${appHome}/data/agent-quota-claude/claude-quota.json`]);
+    assert.equal((fresh.text().match(/5h 72%/g) ?? []).length, 2);
+    assert.equal((fresh.text().match(/7d 86%/g) ?? []).length, 2);
+  }
+  for (const claudeSnapshot of [null, "invalid", JSON.stringify({ fetched_at_unix: now - 901, windows })]) {
+    const mod = await loadMod({ agents: [localClaude], claudeSnapshot });
+    await mod.refresh();
+    assert.match(mod.text(), /Quota unavailable/);
+    assert.doesNotMatch(mod.text(), /72%|86%/);
+  }
+  const remote = await loadMod({ agents: [remoteClaude] });
+  await remote.refresh();
+  assert.deepEqual(remote.reads, []);
+  assert.doesNotMatch(remote.text(), /Quota unavailable/);
 });
 
 test("manual refresh skips remote agents and incompatible POSIX homes", async () => {

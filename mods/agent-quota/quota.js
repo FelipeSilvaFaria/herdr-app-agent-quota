@@ -1,14 +1,15 @@
-import { appHome, exec, home, window } from "herdr";
+import { appHome, exec, home, readTextFile, window } from "herdr";
 import { agyQuotaWindows, mergeAgyUsage } from "./agy-quota.js";
 
 const refreshInterval = 120;
-const maxCodexAge = 15 * 60;
+const maxSnapshotAge = 15 * 60;
 const periods = [["five_hour", "5h"], ["weekly", "7d"]];
 
 export function quotaProvider(agent) {
   if (agent.address.includes("/")) return null;
   const name = (agent.app ?? agent.program?.key)?.toLowerCase();
   if (name === "codex") return "codex";
+  if (name === "claude-code" || name === "claude") return "claude";
   if (["agy", "antigravity", "antigravity-cli"].includes(name)) return "agy";
   return null;
 }
@@ -24,8 +25,8 @@ export function formatEta(seconds) {
 
 export function quotaWindows(snapshot, provider, now) {
   if (!Array.isArray(snapshot?.windows)) return [];
-  if (provider === "codex" && (!Number.isFinite(snapshot.fetched_at_unix) ||
-      snapshot.fetched_at_unix > now || now - snapshot.fetched_at_unix > maxCodexAge)) return [];
+  if (provider !== "agy" && (!Number.isFinite(snapshot.fetched_at_unix) ||
+      snapshot.fetched_at_unix > now || now - snapshot.fetched_at_unix > maxSnapshotAge)) return [];
 
   return periods.flatMap(([kind, label]) => {
     const window = snapshot.windows.find(candidate => candidate?.kind === kind);
@@ -43,6 +44,7 @@ export class QuotaStore {
     this.windowsScript = `${root}/mods/agent-quota/refresh-windows.ps1`;
     this.codexStateDir = `${root}/data/agent-quota`;
     this.codexRefreshScript = `${root}/mods/agent-quota/refresh-codex.py`;
+    this.claudeSnapshot = `${root}/data/agent-quota-claude/claude-quota.json`;
     this.lastRefresh = { codex: -Infinity, agy: -Infinity };
     this.snapshots = {};
   }
@@ -60,6 +62,7 @@ export class QuotaStore {
     if (!this.canCollect) return;
     await Promise.all([
       providers.has("codex") && (force || now - this.lastRefresh.codex >= refreshInterval) && this.refreshCodex(now, force),
+      providers.has("claude") && this.refreshClaude(),
       providers.has("agy") && (force || now - this.lastRefresh.agy >= refreshInterval) && this.refreshAgy(now),
     ]);
   }
@@ -89,6 +92,15 @@ export class QuotaStore {
       this.snapshots.codex = result.code === 0 ? JSON.parse(result.stdout) : null;
     } catch {
       this.snapshots.codex = null;
+    }
+  }
+
+  async refreshClaude() {
+    try {
+      const snapshot = await readTextFile(this.claudeSnapshot);
+      this.snapshots.claude = snapshot ? JSON.parse(snapshot) : null;
+    } catch {
+      this.snapshots.claude = null;
     }
   }
 
